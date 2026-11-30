@@ -4,6 +4,7 @@ import { Chart as ChartJS, ArcElement, CategoryScale, Filler, LinearScale, LineE
 import { Doughnut, Line } from 'react-chartjs-2'
 import { ArrowDownToLine, ArrowUpFromLine, Eye, EyeOff, ShieldCheck, X } from 'lucide-react'
 import { demoUser, getAsset, portfolioHistory, type Transaction } from '@/data/fixtures'
+import { useCurrentUser } from '@/lib/learn'
 import { accountStore, marketStore, simulateDeposit, toast, useAccount, useQuotes } from '@/lib/store'
 import { fmtAmount, fmtDateTime, fmtIdr, fmtPct, fmtPrice, fmtUsd } from '@/lib/format'
 import { CoinIcon } from '@/components/CoinIcon'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/wallet')({
 const kindLabel: Record<Transaction['kind'], string> = { deposit: 'Deposit', withdraw: 'Penarikan', buy: 'Beli', sell: 'Jual' }
 
 function WalletPage() {
+  const user = useCurrentUser()
   const balances = useAccount((a) => a.balances)
   const txs = useAccount((a) => a.transactions)
   const quotes = useQuotes()
@@ -50,7 +52,7 @@ function WalletPage() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Dompet</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-ink-400">
-            {demoUser.name} · <ShieldCheck className="h-4 w-4 text-bull" /> KYC {demoUser.kyc}
+            {user?.nama ?? demoUser.name} · <ShieldCheck className="h-4 w-4 text-bull" /> KYC {demoUser.kyc}
           </p>
         </div>
         <div className="flex gap-2">

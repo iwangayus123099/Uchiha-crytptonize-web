@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as KuisRouteImport } from './routes/kuis'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketsRouteImport } from './routes/markets'
@@ -20,6 +22,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as KuisIndexRouteImport } from './routes/kuis.index'
 import { Route as KuisIdRouteImport } from './routes/kuis.$id'
 import { Route as MateriIndexRouteImport } from './routes/materi.index'
 import { Route as MateriIdRouteImport } from './routes/materi.$id'
@@ -27,6 +30,11 @@ import { Route as MateriIdRouteImport } from './routes/materi.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -37,6 +45,11 @@ const AdminRoute = AdminRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KuisRoute = KuisRouteImport.update({
+  id: '/kuis',
+  path: '/kuis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaderboardRoute = LeaderboardRouteImport.update({
@@ -79,10 +92,15 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KuisIndexRoute = KuisIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => KuisRoute,
+} as any)
 const KuisIdRoute = KuisIdRouteImport.update({
-  id: '/kuis/$id',
-  path: '/kuis/$id',
-  getParentRoute: () => rootRouteImport,
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => KuisRoute,
 } as any)
 const MateriIndexRoute = MateriIndexRouteImport.update({
   id: '/',
@@ -97,8 +115,10 @@ const MateriIdRoute = MateriIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
+  '/kuis': typeof KuisRouteWithChildren
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
@@ -109,10 +129,12 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof WalletRoute
   '/kuis/$id': typeof KuisIdRoute
   '/materi/$id': typeof MateriIdRoute
+  '/kuis/': typeof KuisIndexRoute
   '/materi/': typeof MateriIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -124,13 +146,16 @@ export interface FileRoutesByTo {
   '/wallet': typeof WalletRoute
   '/kuis/$id': typeof KuisIdRoute
   '/materi/$id': typeof MateriIdRoute
+  '/kuis': typeof KuisIndexRoute
   '/materi': typeof MateriIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
+  '/kuis': typeof KuisRouteWithChildren
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
@@ -141,14 +166,17 @@ export interface FileRoutesById {
   '/wallet': typeof WalletRoute
   '/kuis/$id': typeof KuisIdRoute
   '/materi/$id': typeof MateriIdRoute
+  '/kuis/': typeof KuisIndexRoute
   '/materi/': typeof MateriIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$'
     | '/admin'
     | '/dashboard'
+    | '/kuis'
     | '/leaderboard'
     | '/login'
     | '/markets'
@@ -159,10 +187,12 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/kuis/$id'
     | '/materi/$id'
+    | '/kuis/'
     | '/materi/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$'
     | '/admin'
     | '/dashboard'
     | '/leaderboard'
@@ -174,12 +204,15 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/kuis/$id'
     | '/materi/$id'
+    | '/kuis'
     | '/materi'
   id:
     | '__root__'
     | '/'
+    | '/$'
     | '/admin'
     | '/dashboard'
+    | '/kuis'
     | '/leaderboard'
     | '/login'
     | '/markets'
@@ -190,13 +223,16 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/kuis/$id'
     | '/materi/$id'
+    | '/kuis/'
     | '/materi/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SplatRoute: typeof SplatRoute
   AdminRoute: typeof AdminRoute
   DashboardRoute: typeof DashboardRoute
+  KuisRoute: typeof KuisRouteWithChildren
   LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
@@ -205,7 +241,6 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   TradeRoute: typeof TradeRoute
   WalletRoute: typeof WalletRoute
-  KuisIdRoute: typeof KuisIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -215,6 +250,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -229,6 +271,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kuis': {
+      id: '/kuis'
+      path: '/kuis'
+      fullPath: '/kuis'
+      preLoaderRoute: typeof KuisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leaderboard': {
@@ -287,12 +336,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/kuis/': {
+      id: '/kuis/'
+      path: '/'
+      fullPath: '/kuis/'
+      preLoaderRoute: typeof KuisIndexRouteImport
+      parentRoute: typeof KuisRoute
+    }
     '/kuis/$id': {
       id: '/kuis/$id'
-      path: '/kuis/$id'
+      path: '/$id'
       fullPath: '/kuis/$id'
       preLoaderRoute: typeof KuisIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof KuisRoute
     }
     '/materi/': {
       id: '/materi/'
@@ -311,6 +367,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface KuisRouteChildren {
+  KuisIdRoute: typeof KuisIdRoute
+  KuisIndexRoute: typeof KuisIndexRoute
+}
+
+const KuisRouteChildren: KuisRouteChildren = {
+  KuisIdRoute: KuisIdRoute,
+  KuisIndexRoute: KuisIndexRoute,
+}
+
+const KuisRouteWithChildren = KuisRoute._addFileChildren(KuisRouteChildren)
+
 interface MateriRouteChildren {
   MateriIdRoute: typeof MateriIdRoute
   MateriIndexRoute: typeof MateriIndexRoute
@@ -326,8 +394,10 @@ const MateriRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SplatRoute: SplatRoute,
   AdminRoute: AdminRoute,
   DashboardRoute: DashboardRoute,
+  KuisRoute: KuisRouteWithChildren,
   LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
@@ -336,7 +406,6 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   TradeRoute: TradeRoute,
   WalletRoute: WalletRoute,
-  KuisIdRoute: KuisIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

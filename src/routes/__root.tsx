@@ -1,7 +1,7 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { SiteHeader } from '@/components/SiteHeader'
 import { Toaster } from '@/components/Toaster'
-import { useMarketFeed } from '@/lib/store'
+import { useMarketFeed, useHydrateAccount } from '@/lib/store'
 import { useHydrateLearn } from '@/lib/learn'
 import { AuthGuard } from '@/components/AuthGuard'
 
@@ -61,6 +61,7 @@ export const Route = createRootRoute({
 function RootLayout() {
   useMarketFeed()
   useHydrateLearn()
+  useHydrateAccount()
   return (
     <>
       <SiteHeader />

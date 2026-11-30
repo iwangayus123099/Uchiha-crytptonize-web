@@ -3,13 +3,18 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   deleteMateri,
   deleteSoal,
+  deleteUser,
+  poinOf,
   saveMateri,
   saveSoal,
+  setUserRole,
   useCurrentUser,
   useLearn,
   type Kuis,
   type Materi,
+  type Progress,
   type Soal,
+  type User,
 } from '@/lib/learn'
 import { toast } from '@/lib/store'
 import { Field, PageHeader, btnCls, btnDangerCls, btnGhostCls, fieldCls } from '@/components/ui'
@@ -23,6 +28,7 @@ function AdminPage() {
   const user = useCurrentUser()
   const materi = useLearn((s) => s.materi)
   const kuis = useLearn((s) => s.kuis)
+  const users = useLearn((s) => s.users)
   if (!user || user.role !== 'admin') {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10">
@@ -30,12 +36,31 @@ function AdminPage() {
       </main>
     )
   }
+  const totalSoal = kuis.reduce((t, k) => t + k.soal.length, 0)
   return (
     <main className="mx-auto max-w-[1100px] space-y-8 px-4 py-8 sm:px-6">
-      <PageHeader title="Panel Admin" sub="Kelola materi edukasi dan soal kuis. Perubahan langsung tampil di halaman pengguna." />
+      <PageHeader title="Panel Admin" sub="Kelola materi edukasi, soal kuis, dan pengguna. Perubahan langsung tampil di halaman pengguna." />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminStat label="Materi" value={String(materi.length)} />
+        <AdminStat label="Kuis" value={String(kuis.length)} />
+        <AdminStat label="Soal" value={String(totalSoal)} />
+        <AdminStat label="Pengguna" value={String(users.length)} />
+      </div>
+
       <MateriAdmin materi={materi} />
       <KuisAdmin materi={materi} kuis={kuis} />
+      <PenggunaAdmin meId={user.id} />
     </main>
+  )
+}
+
+function AdminStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="panel p-4">
+      <div className="text-xs text-ink-400">{label}</div>
+      <div className="num mt-1 text-xl font-semibold">{value}</div>
+    </div>
   )
 }
 
@@ -250,6 +275,81 @@ function KuisAdmin({ materi, kuis }: { materi: Materi[]; kuis: Kuis[] }) {
         </>
       )}
       {!kuis.length && <p className="text-sm text-ink-400">Belum ada kuis. Tambahkan materi terlebih dahulu.</p>}
+    </section>
+  )
+}
+
+/* ---------------------------- pengguna ---------------------------- */
+
+const EMPTY_PROGRESS: Progress = { bagian: {}, kuis: {} }
+
+function PenggunaAdmin({ meId }: { meId: string }) {
+  const users = useLearn((s) => s.users)
+  const progressMap = useLearn((s) => s.progress)
+  const [error, setError] = useState('')
+
+  const onRole = (u: User) => {
+    const next = u.role === 'admin' ? 'user' : 'admin'
+    if (!confirm(`Ubah peran ${u.nama} menjadi ${next === 'admin' ? 'admin' : 'pengguna'}?`)) return
+    const res = setUserRole(u.id, next)
+    if (!res.ok) return setError(res.error)
+    setError('')
+    toast(`Peran ${u.nama} diubah menjadi ${next}.`, 'success')
+  }
+
+  const onDelete = (u: User) => {
+    if (!confirm(`Hapus akun ${u.nama} (@${u.username}) beserta progresnya?`)) return
+    const res = deleteUser(u.id)
+    if (!res.ok) return setError(res.error)
+    setError('')
+    toast('Akun pengguna dihapus.', 'info')
+  }
+
+  return (
+    <section className="panel space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Kelola pengguna</h2>
+        <span className="text-xs text-ink-400">{users.length} akun terdaftar</span>
+      </div>
+      {error && <p className="text-sm text-bear">{error}</p>}
+      <div className="scroll-thin overflow-x-auto">
+        <table className="w-full min-w-[620px] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-ink-400">
+            <tr>
+              <th className="py-2">Nama</th>
+              <th className="py-2">Username</th>
+              <th className="py-2">Email</th>
+              <th className="py-2">Peran</th>
+              <th className="py-2 text-right">Poin</th>
+              <th className="py-2 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-700/60">
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td className="py-2">{u.nama}{u.id === meId && <span className="ml-2 text-[10px] text-volt">(kamu)</span>}</td>
+                <td className="py-2 text-ink-300">@{u.username}</td>
+                <td className="py-2 text-ink-400">{u.email}</td>
+                <td className="py-2">
+                  <span className={`rounded px-2 py-0.5 text-xs ${u.role === 'admin' ? 'bg-volt/10 text-volt' : 'bg-ink-800 text-ink-300'}`}>
+                    {u.role === 'admin' ? 'Admin' : 'Pengguna'}
+                  </span>
+                </td>
+                <td className="num py-2 text-right">{poinOf(progressMap[u.id] ?? EMPTY_PROGRESS)}</td>
+                <td className="space-x-2 py-2 text-right">
+                  <button onClick={() => onRole(u)} className={btnGhostCls}>
+                    {u.role === 'admin' ? 'Jadikan pengguna' : 'Jadikan admin'}
+                  </button>
+                  <button onClick={() => onDelete(u)} disabled={u.role === 'admin' || u.id === meId} className={`${btnDangerCls} disabled:cursor-not-allowed disabled:opacity-40`}>
+                    Hapus
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-ink-400">Akun admin tidak dapat dihapus dari panel. Turunkan peran terlebih dahulu jika perlu.</p>
     </section>
   )
 }

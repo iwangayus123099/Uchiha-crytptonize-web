@@ -1,7 +1,8 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowRight, ArrowUpRight, Bolt, Landmark, LineChart, Lock, ShieldCheck, Smartphone } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Bolt, BookOpen, Brain, Landmark, LineChart, Lock, ShieldCheck, Smartphone, Trophy } from 'lucide-react'
 import { assets, generateCandles, sparkline } from '@/data/fixtures'
 import { useQuote, useQuotes } from '@/lib/store'
+import { useLearn } from '@/lib/learn'
 import { fmtCompact, fmtPct, fmtPrice } from '@/lib/format'
 import { CoinIcon } from '@/components/CoinIcon'
 import { Sparkline } from '@/components/Sparkline'
@@ -27,6 +28,8 @@ const features = [
 function Home() {
   const quotes = useQuotes()
   const live = useQuote('BTC')
+  const materi = useLearn((s) => s.materi)
+  const kuis = useLearn((s) => s.kuis)
   const movers = [...assets]
     .filter((a) => a.category !== 'Stablecoin')
     .sort((a, b) => Math.abs(quotes[b.symbol].change24h) - Math.abs(quotes[a.symbol].change24h))
@@ -149,6 +152,55 @@ function Home() {
               </Link>
             )
           })}
+        </div>
+      </section>
+
+      {/* Education */}
+      <section className="border-y border-ink-700/60 bg-ink-900/40">
+        <div className="mx-auto max-w-[1400px] px-4 py-20 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-volt">Belajar dulu, trading kemudian</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Pahami asetnya sebelum membelinya.</h2>
+            </div>
+            <Link to="/materi" className="inline-flex items-center gap-1 text-sm text-ink-300 hover:text-ink-100">
+              Semua materi <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+            <div className="grid gap-4 sm:grid-cols-3">
+              {materi.slice(0, 3).map((m) => (
+                <Link key={m.id} to="/materi/$id" params={{ id: m.id }} className="panel group p-5 transition hover:border-volt/50">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ink-800 px-2 py-0.5 text-[11px] text-ink-300">
+                    <BookOpen className="h-3 w-3" /> {m.topik}
+                  </span>
+                  <h3 className="mt-3 font-semibold group-hover:text-volt">{m.judul}</h3>
+                  <p className="num mt-1 text-xs text-ink-400">{m.bagian.length} bagian</p>
+                </Link>
+              ))}
+            </div>
+
+            <div className="panel flex flex-col justify-between bg-gradient-to-br from-ink-900 to-ink-850 p-6">
+              <div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-volt/10 text-volt">
+                  <Brain className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 text-xl font-semibold">Uji pemahaman dengan {kuis.length} kuis interaktif.</h3>
+                <p className="mt-2 text-sm text-ink-300">
+                  Kumpulkan poin, naikkan peringkat, dan lihat pembahasan setiap jawaban.
+                </p>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Link to="/kuis" className="inline-flex items-center gap-2 rounded-lg bg-volt px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-volt-dim">
+                  Mulai kuis <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link to="/leaderboard" className="inline-flex items-center gap-2 rounded-lg border border-ink-600 px-4 py-2 text-sm font-medium hover:border-ink-400">
+                  <Trophy className="h-4 w-4 text-volt" /> Peringkat
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

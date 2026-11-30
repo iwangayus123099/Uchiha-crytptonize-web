@@ -250,6 +250,34 @@ export function kuisBest(p: Progress, kuisId: string) {
   return p.kuis[kuisId] ?? 0
 }
 
+export type LearnStats = {
+  totalKuis: number
+  kuisDikerjakan: number
+  kuisSempurna: number
+  totalSoal: number
+  jawabanBenar: number
+  rataSkor: number
+  materiSelesai: number
+  totalMateri: number
+}
+
+/** Ringkasan progres belajar untuk dashboard, profil, dan papan peringkat. */
+export function statsOf(s: State, userId: string): LearnStats {
+  const p = progressOf(s, userId)
+  const totalSoal = s.kuis.reduce((t, k) => t + k.soal.length, 0)
+  const jawabanBenar = s.kuis.reduce((t, k) => t + (p.kuis[k.id] ?? 0), 0)
+  return {
+    totalKuis: s.kuis.length,
+    kuisDikerjakan: s.kuis.filter((k) => p.kuis[k.id] !== undefined).length,
+    kuisSempurna: s.kuis.filter((k) => k.soal.length > 0 && (p.kuis[k.id] ?? 0) >= k.soal.length).length,
+    totalSoal,
+    jawabanBenar,
+    rataSkor: totalSoal ? Math.round((jawabanBenar / totalSoal) * 100) : 0,
+    materiSelesai: s.materi.filter((m) => (p.bagian[m.id]?.length ?? 0) >= m.bagian.length).length,
+    totalMateri: s.materi.length,
+  }
+}
+
 export function markBagian(materiId: string, index: number) {
   const s = learnStore.state
   const user = currentUserOf(s)
@@ -325,4 +353,37 @@ export function deleteSoal(kuisId: string, index: number) {
     ...s,
     kuis: s.kuis.map((k) => (k.id === kuisId ? { ...k, soal: k.soal.filter((_, i) => i !== index) } : k)),
   })
+}
+
+/* ---------------------------- pengguna & progres (USR-01, ADM) ---------------------------- */
+
+/** Menghapus seluruh progres belajar satu pengguna tanpa menghapus akunnya. */
+export function resetProgress(userId: string) {
+  const s = learnStore.state
+  const progress = { ...s.progress }
+  delete progress[userId]
+  commit({ ...s, progress })
+}
+
+/** Mengubah peran pengguna. Akun admin utama tidak dapat diturunkan. */
+export function setUserRole(userId: string, role: Role): Result {
+  const s = learnStore.state
+  const target = s.users.find((u) => u.id === userId)
+  if (!target) return fail('Pengguna tidak ditemukan.')
+  if (target.id === ADMIN_SEED.id && role !== 'admin') return fail('Akun admin utama tidak dapat diturunkan.')
+  commit({ ...s, users: s.users.map((u) => (u.id === userId ? { ...u, role } : u)) })
+  return ok(undefined)
+}
+
+/** Menghapus akun pengguna beserta progresnya. */
+export function deleteUser(userId: string): Result {
+  const s = learnStore.state
+  const target = s.users.find((u) => u.id === userId)
+  if (!target) return fail('Pengguna tidak ditemukan.')
+  if (target.role === 'admin') return fail('Akun admin tidak dapat dihapus.')
+  if (s.sessionId === userId) return fail('Tidak dapat menghapus akun yang sedang aktif.')
+  const progress = { ...s.progress }
+  delete progress[userId]
+  commit({ ...s, users: s.users.filter((u) => u.id !== userId), progress })
+  return ok(undefined)
 }

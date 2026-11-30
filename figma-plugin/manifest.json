@@ -1,0 +1,10 @@
+{
+  "name": "Cryptonize Mockup Generator",
+  "id": "cryptonize-mockup-generator-3312501104",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "menu": [
+    { "name": "Buat 16 layar Cryptonize", "command": "build" }
+  ]
+}

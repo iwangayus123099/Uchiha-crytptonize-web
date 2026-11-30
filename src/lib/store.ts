@@ -84,6 +84,63 @@ export function useAccount<T>(selector: (a: Account) => T) {
   return useSelector(accountStore, selector)
 }
 
+/* Simulasi akun disimpan di localStorage agar saldo, order, dan riwayat tidak
+ * hilang saat halaman dimuat ulang. */
+const ACCOUNT_KEY = 'cryptonize:account:v1'
+let accountHydrated = false
+
+export function hydrateAccount() {
+  if (accountHydrated) return
+  accountHydrated = true
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY)
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<Account>
+      if (
+        saved.balances &&
+        typeof saved.balances === 'object' &&
+        Array.isArray(saved.orders) &&
+        Array.isArray(saved.transactions)
+      ) {
+        accountStore.setState(() => ({
+          balances: { ...initialBalances, ...saved.balances },
+          orders: saved.orders as Order[],
+          transactions: saved.transactions as Transaction[],
+        }))
+      }
+    }
+  } catch {
+    // Data rusak / penyimpanan diblokir: pakai saldo awal.
+  }
+  accountStore.subscribe(() => {
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(accountStore.state))
+    } catch {
+      // Penyimpanan penuh: state tetap hidup selama sesi halaman.
+    }
+  })
+}
+
+export function useHydrateAccount() {
+  useEffect(() => {
+    hydrateAccount()
+  }, [])
+}
+
+/** Mengembalikan akun demo ke kondisi awal. */
+export function resetAccount() {
+  accountStore.setState(() => ({
+    balances: { ...initialBalances },
+    orders: initialOrders,
+    transactions: initialTransactions,
+  }))
+  try {
+    localStorage.removeItem(ACCOUNT_KEY)
+  } catch {
+    // abaikan
+  }
+}
+
 let orderSeq = 1043
 
 type PlaceOrderInput = { symbol: string; side: OrderSide; type: OrderType; price: number; amount: number }
