@@ -3,6 +3,7 @@ import { SiteHeader } from '@/components/SiteHeader'
 import { Toaster } from '@/components/Toaster'
 import { useMarketFeed, useHydrateAccount } from '@/lib/store'
 import { useHydrateLearn } from '@/lib/learn'
+import { useHydrateWatchlist } from '@/lib/watchlist'
 import { AuthGuard } from '@/components/AuthGuard'
 
 import '../styles.css'
@@ -62,6 +63,7 @@ function RootLayout() {
   useMarketFeed()
   useHydrateLearn()
   useHydrateAccount()
+  useHydrateWatchlist()
   return (
     <>
       <SiteHeader />

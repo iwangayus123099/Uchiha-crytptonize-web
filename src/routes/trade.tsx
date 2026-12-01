@@ -15,6 +15,7 @@ import {
   type Trade,
 } from '@/data/fixtures'
 import { cancelOrder, placeOrder, toast, useAccount, useQuote, useQuotes } from '@/lib/store'
+import { toggleWatch, useWatchlist } from '@/lib/watchlist'
 import { fmtAmount, fmtCompact, fmtDateTime, fmtPct, fmtPrice, fmtTime, fmtUsd } from '@/lib/format'
 import { CandleChart } from '@/components/CandleChart'
 import { CoinIcon } from '@/components/CoinIcon'
@@ -132,8 +133,8 @@ function Stat({ label, value, tone = '', className = '' }: { label: string; valu
 function MarketList({ className = '', onPick }: { className?: string; onPick?: () => void }) {
   const pair = usePair()
   const quotes = useQuotes()
+  const favs = useWatchlist()
   const [q, setQ] = useState('')
-  const [favs, setFavs] = useState<string[]>(['BTC', 'ETH', 'SOL'])
   const [onlyFav, setOnlyFav] = useState(false)
   const list = assets.filter(
     (a) => (!onlyFav || favs.includes(a.symbol)) && (a.symbol + a.name).toLowerCase().includes(q.toLowerCase()),
@@ -171,7 +172,7 @@ function MarketList({ className = '', onPick }: { className?: string; onPick?: (
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      setFavs((f) => (fav ? f.filter((s) => s !== a.symbol) : [...f, a.symbol]))
+                      toggleWatch(a.symbol)
                     }}
                     className={`h-3 w-3 ${fav ? 'fill-volt text-volt' : 'text-ink-600 hover:text-ink-300'}`}
                   />
@@ -286,6 +287,7 @@ function OrderForm({ symbol, pickedPrice, className = '' }: { symbol: string; pi
   const [type, setType] = useState<OrderType>('limit')
   const [price, setPrice] = useState(() => q.price.toFixed(decimals(q.price)))
   const [amount, setAmount] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (pickedPrice != null) {
@@ -300,6 +302,9 @@ function OrderForm({ symbol, pickedPrice, className = '' }: { symbol: string; pi
   const available = side === 'buy' ? (balances.USDT ?? 0) : (balances[symbol] ?? 0)
   const fee = total * 0.001
   const buy = side === 'buy'
+  const remaining = buy ? available - total - fee : available - amt
+  const insufficient = buy ? total + fee > available : amt > available
+  const canSubmit = amt > 0 && px > 0 && !insufficient
 
   const setPct = (pct: number) => {
     if (!px) return
@@ -310,7 +315,11 @@ function OrderForm({ symbol, pickedPrice, className = '' }: { symbol: string; pi
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const res = placeOrder({ symbol, side, type, price: px, amount: amt })
-    if (!res.ok) return toast(res.error, 'error')
+    if (!res.ok) {
+      setError(res.error)
+      return toast(res.error, 'error')
+    }
+    setError('')
     setAmount('')
     toast(
       res.order.status === 'filled'
@@ -337,7 +346,14 @@ function OrderForm({ symbol, pickedPrice, className = '' }: { symbol: string; pi
       <form onSubmit={submit} className="mt-3 space-y-3">
         <div className="flex justify-between text-xs text-ink-400">
           <span>Tersedia</span>
-          <span className="num text-ink-100">{fmtAmount(available)} {buy ? 'USDT' : symbol}</span>
+          <button
+            type="button"
+            onClick={() => setPct(1)}
+            title="Isi jumlah maksimum"
+            className="num text-ink-100 hover:text-volt hover:underline"
+          >
+            {fmtAmount(available)} {buy ? 'USDT' : symbol} · Maks
+          </button>
         </div>
         <Field label="Harga" unit="USDT">
           {type === 'market' ? (
@@ -359,8 +375,17 @@ function OrderForm({ symbol, pickedPrice, className = '' }: { symbol: string; pi
         <dl className="space-y-1.5 border-t border-ink-700/70 pt-3 text-xs">
           <div className="flex justify-between"><dt className="text-ink-400">Total</dt><dd className="num">{fmtAmount(total, 2)} USDT</dd></div>
           <div className="flex justify-between"><dt className="text-ink-400">Biaya (0,1%)</dt><dd className="num">{fmtAmount(fee, 4)} USDT</dd></div>
+          <div className="flex justify-between">
+            <dt className="text-ink-400">Sisa saldo</dt>
+            <dd className={`num ${remaining < 0 ? 'text-bear' : 'text-ink-300'}`}>{fmtAmount(Math.max(remaining, 0))} {buy ? 'USDT' : symbol}</dd>
+          </div>
         </dl>
-        <button type="submit" className={`w-full rounded-lg py-3 text-sm font-semibold text-ink-950 transition ${buy ? 'bg-bull hover:brightness-110' : 'bg-bear hover:brightness-110'}`}>
+        {error && <p className="text-xs text-bear">{error}</p>}
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          className={`w-full rounded-lg py-3 text-sm font-semibold text-ink-950 transition disabled:cursor-not-allowed disabled:opacity-40 ${buy ? 'bg-bull hover:brightness-110' : 'bg-bear hover:brightness-110'}`}
+        >
           {buy ? 'Beli' : 'Jual'} {symbol}
         </button>
       </form>

@@ -2,6 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ArrowRight, Award, BookOpen, CheckCircle2, Sparkles, Target, Trophy } from 'lucide-react'
 import { kuisBest, poinOf, progressOf, statsOf, useCurrentUser, useLearn } from '@/lib/learn'
+import { useMounted } from '@/lib/hydration'
 import { PageHeader, ProgressBar } from '@/components/ui'
 
 export const Route = createFileRoute('/kuis/')({
@@ -17,6 +18,7 @@ function KuisListPage() {
   const stats = useLearn((s) => (user ? statsOf(s, user.id) : null))
   const poin = useLearn((s) => (user ? poinOf(progressOf(s, user.id)) : 0))
   const [topik, setTopik] = useState('Semua')
+  const mounted = useMounted()
 
   const daftarTopik = ['Semua', ...new Set(materi.map((m) => m.topik))]
   const rows = kuis
@@ -28,7 +30,7 @@ function KuisListPage() {
     })
     .filter((r) => topik === 'Semua' || r.m?.topik === topik)
 
-  if (!user || !stats) return null
+  if (!mounted || !user || !stats) return null
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">

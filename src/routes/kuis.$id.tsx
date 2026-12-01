@@ -1,7 +1,8 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { ArrowRight, Award, CheckCircle2, RotateCcw, Trophy, XCircle } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Award, CheckCircle2, ClipboardCheck, Clock, RotateCcw, Trophy, XCircle } from 'lucide-react'
 import { kuisBest, poinOf, progressOf, submitKuis, useCurrentUser, useLearn } from '@/lib/learn'
+import { useMounted } from '@/lib/hydration'
 import { toast } from '@/lib/store'
 import { ProgressBar, btnCls, btnGhostCls } from '@/components/ui'
 
@@ -20,7 +21,14 @@ function KuisPage() {
   const best = useLearn((s) => (user && kuis ? kuisBest(progressOf(s, user.id), kuis.id) : 0))
   const [jawaban, setJawaban] = useState<Record<number, number>>({})
   const [hasil, setHasil] = useState<Hasil | null>(null)
+  const [review, setReview] = useState(false)
+  const [durasi, setDurasi] = useState(0)
   const [error, setError] = useState('')
+  const startedAt = useRef(Date.now())
+  const soalRefs = useRef<Array<HTMLFieldSetElement | null>>([])
+  const mounted = useMounted()
+
+  if (!mounted) return null
 
   if (!kuis) {
     return (
@@ -37,17 +45,30 @@ function KuisPage() {
 
   const onSubmit = () => {
     if (kuis.soal.some((_, i) => jawaban[i] === undefined)) return setError('Jawab semua soal terlebih dahulu.')
+    setDurasi(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)))
     const res = submitKuis(kuis, kuis.soal.map((_, i) => jawaban[i]))
     if (!res.ok) return setError(res.error)
     setError('')
+    setReview(false)
     setHasil(res.data)
     toast(`Skor kamu ${res.data.skor}`, 'success')
+  }
+
+  const onTinjau = () => {
+    if (kuis.soal.some((_, i) => jawaban[i] === undefined)) return setError('Masih ada soal yang belum dijawab.')
+    setError('')
+    setReview(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const ulangi = () => {
     setHasil(null)
     setJawaban({})
+    setReview(false)
+    setDurasi(0)
     setError('')
+    startedAt.current = Date.now()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -83,6 +104,9 @@ function KuisPage() {
             <div className="num mt-3 text-5xl font-semibold text-volt">{hasil.skor}</div>
             <p className="mt-1 text-sm text-ink-300">
               Benar {hasil.benar} dari {hasil.total} soal
+            </p>
+            <p className="num mt-1 inline-flex items-center gap-1 text-xs text-ink-400">
+              <Clock className="h-3.5 w-3.5" /> Selesai dalam {Math.floor(durasi / 60)}m {durasi % 60}s
             </p>
             <p className="mt-3 text-sm text-ink-400">
               {hasil.skor >= 80
@@ -134,6 +158,34 @@ function KuisPage() {
             </ul>
           </div>
         </section>
+      ) : review ? (
+        <section className="space-y-4">
+          <div className="panel p-5">
+            <h2 className="inline-flex items-center gap-2 font-semibold">
+              <ClipboardCheck className="h-4 w-4 text-volt" /> Tinjau jawaban
+            </h2>
+            <p className="mt-1 text-sm text-ink-400">Periksa pilihanmu sebelum mengirim. Kamu masih bisa kembali mengubah jawaban.</p>
+            <ol className="mt-4 space-y-3">
+              {kuis.soal.map((s, i) => (
+                <li key={i} className="rounded-lg border border-ink-700/70 p-3">
+                  <p className="text-sm font-medium">
+                    {i + 1}. {s.pertanyaan}
+                  </p>
+                  <p className="mt-1 text-sm text-volt">Pilihan: {s.pilihan[jawaban[i]] ?? '-'}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {error && <p className="text-sm text-bear">{error}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={onSubmit} disabled={!user} className={`${btnCls} inline-flex items-center gap-2`}>
+              Kirim jawaban <ArrowRight className="h-4 w-4" />
+            </button>
+            <button onClick={() => setReview(false)} className={`${btnGhostCls} inline-flex items-center gap-2`}>
+              <ArrowLeft className="h-4 w-4" /> Ubah jawaban
+            </button>
+          </div>
+        </section>
       ) : (
         <div className="space-y-4">
           <div className="panel p-4">
@@ -142,10 +194,26 @@ function KuisPage() {
               <span className="num">{terjawab}/{kuis.soal.length}</span>
             </div>
             <ProgressBar value={terjawab} max={kuis.soal.length} />
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {kuis.soal.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => soalRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                  aria-label={`Ke soal ${i + 1}`}
+                  className={`num flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold transition ${
+                    jawaban[i] !== undefined
+                      ? 'bg-volt text-ink-950'
+                      : 'border border-ink-700 bg-ink-850 text-ink-400 hover:border-ink-500'
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </div>
           </div>
 
           {kuis.soal.map((s, i) => (
-            <fieldset key={i} className="panel p-5">
+            <fieldset key={i} ref={(el) => { soalRefs.current[i] = el }} className="panel scroll-mt-20 p-5">
               <legend className="mb-3 font-semibold">
                 {i + 1}. {s.pertanyaan}
               </legend>
@@ -173,8 +241,8 @@ function KuisPage() {
           ))}
           {error && <p className="text-sm text-bear">{error}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={onSubmit} disabled={!user} className={`${btnCls} inline-flex items-center gap-2`}>
-              Kirim jawaban <ArrowRight className="h-4 w-4" />
+            <button onClick={onTinjau} disabled={!user} className={`${btnCls} inline-flex items-center gap-2`}>
+              Tinjau jawaban <ArrowRight className="h-4 w-4" />
             </button>
             <Link to="/kuis" className={btnGhostCls}>
               Batal

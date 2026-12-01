@@ -5,9 +5,21 @@
  */
 import { Store, useSelector } from '@tanstack/react-store'
 import { useEffect } from 'react'
+import { useMounted } from './hydration'
 
 export type Role = 'user' | 'admin'
-export type User = { id: string; nama: string; email: string; username: string; password: string; role: Role }
+export type Preferensi = { sembunyikanSaldo?: boolean; duaFaktor?: boolean; notifikasiEmail?: boolean }
+export type User = {
+  id: string
+  nama: string
+  email: string
+  username: string
+  password: string
+  role: Role
+  bio?: string
+  joinedAt?: number
+  preferensi?: Preferensi
+}
 export type Bagian = { judul: string; isi: string }
 export type Materi = { id: string; topik: string; judul: string; bagian: Bagian[] }
 export type Soal = { pertanyaan: string; pilihan: string[]; jawaban: number }
@@ -182,8 +194,15 @@ export function useLearn<T>(selector: (s: State) => T) {
 
 export const currentUserOf = (s: State) => s.users.find((u) => u.id === s.sessionId) ?? null
 
+/**
+ * Pengguna yang sedang masuk. Sebelum komponen terpasang di browser hasilnya
+ * null agar render awal sama dengan server (sesi hanya ada di localStorage),
+ * kemudian sesi tersimpan dipulihkan tanpa memicu hydration mismatch.
+ */
 export function useCurrentUser() {
-  return useLearn(currentUserOf)
+  const mounted = useMounted()
+  const user = useLearn(currentUserOf)
+  return mounted ? user : null
 }
 
 /* ---------------------------- akun (AUTH-01..03, USR-01) ---------------------------- */
@@ -198,7 +217,17 @@ export function register({ nama, email, username, password }: { nama: string; em
   if (password.length < 6) return fail('Kata sandi minimal 6 karakter.')
   if (s.users.some((x) => x.username.toLowerCase() === u.toLowerCase())) return fail('Username sudah dipakai.')
   if (s.users.some((x) => x.email === e)) return fail('Email sudah terdaftar.')
-  const user: User = { id: uid('u'), nama: n, email: e, username: u, password, role: 'user' }
+  const user: User = {
+    id: uid('u'),
+    nama: n,
+    email: e,
+    username: u,
+    password,
+    role: 'user',
+    bio: '',
+    joinedAt: Date.now(),
+    preferensi: { sembunyikanSaldo: false, duaFaktor: false, notifikasiEmail: true },
+  }
   commit({ ...s, users: [...s.users, user] })
   return ok(user)
 }
@@ -217,7 +246,10 @@ export function logout() {
   commit({ ...s, sessionId: null })
 }
 
-export function updateProfile(userId: string, { nama, email, username, password }: { nama: string; email: string; username: string; password: string }): Result<User> {
+export function updateProfile(
+  userId: string,
+  { nama, email, username, password, bio }: { nama: string; email: string; username: string; password: string; bio?: string },
+): Result<User> {
   const s = learnStore.state
   const target = s.users.find((x) => x.id === userId)
   if (!target) return fail('Pengguna tidak ditemukan.')
@@ -229,9 +261,27 @@ export function updateProfile(userId: string, { nama, email, username, password 
   if (s.users.some((x) => x.id !== userId && x.username.toLowerCase() === u.toLowerCase())) return fail('Username sudah dipakai.')
   if (s.users.some((x) => x.id !== userId && x.email === e)) return fail('Email sudah terdaftar.')
   if (password && password.length < 6) return fail('Kata sandi minimal 6 karakter.')
-  const updated: User = { ...target, nama: n, email: e, username: u, password: password || target.password }
+  const updated: User = {
+    ...target,
+    nama: n,
+    email: e,
+    username: u,
+    password: password || target.password,
+    bio: bio === undefined ? target.bio : bio.trim().slice(0, 240),
+  }
   commit({ ...s, users: s.users.map((x) => (x.id === userId ? updated : x)) })
   return ok(updated)
+}
+
+/** Menyimpan preferensi tampilan/keamanan pengguna. */
+export function setPreference(userId: string, key: keyof Preferensi, value: boolean) {
+  const s = learnStore.state
+  const target = s.users.find((u) => u.id === userId)
+  if (!target) return
+  commit({
+    ...s,
+    users: s.users.map((u) => (u.id === userId ? { ...u, preferensi: { ...u.preferensi, [key]: value } } : u)),
+  })
 }
 
 /* ---------------------------- progres, kuis, poin (EDU-02, GAME-01..03) ---------------------------- */
@@ -289,6 +339,18 @@ export function markBagian(materiId: string, index: number) {
   commit({ ...s, progress: { ...s.progress, [user.id]: next } })
 }
 
+/** Membatalkan tanda selesai pada satu bagian materi. */
+export function unmarkBagian(materiId: string, index: number) {
+  const s = learnStore.state
+  const user = currentUserOf(s)
+  if (!user) return
+  const p = progressOf(s, user.id)
+  const daftar = p.bagian[materiId] ?? []
+  if (!daftar.includes(index)) return
+  const next: Progress = { ...p, bagian: { ...p.bagian, [materiId]: daftar.filter((i) => i !== index) } }
+  commit({ ...s, progress: { ...s.progress, [user.id]: next } })
+}
+
 export function submitKuis(kuis: Kuis, jawaban: number[]): Result<{ benar: number; total: number; skor: number }> {
   const s = learnStore.state
   const user = currentUserOf(s)
@@ -326,6 +388,32 @@ export function saveMateri(input: { id?: string; judul: string; topik: string; b
 export function deleteMateri(id: string) {
   const s = learnStore.state
   commit({ ...s, materi: s.materi.filter((m) => m.id !== id), kuis: s.kuis.filter((k) => k.materiId !== id) })
+}
+
+/** Mengganti judul kuis tanpa mengubah soalnya. */
+export function renameKuis(kuisId: string, judul: string): Result {
+  const s = learnStore.state
+  const j = judul.trim()
+  if (!j) return fail('Judul kuis wajib diisi.')
+  if (!s.kuis.some((k) => k.id === kuisId)) return fail('Kuis tidak ditemukan.')
+  commit({ ...s, kuis: s.kuis.map((k) => (k.id === kuisId ? { ...k, judul: j } : k)) })
+  return ok(undefined)
+}
+
+/** Menduplikasi materi beserta seluruh bagiannya dan kuis kosong baru. */
+export function duplicateMateri(id: string): Result {
+  const s = learnStore.state
+  const source = s.materi.find((m) => m.id === id)
+  if (!source) return fail('Materi tidak ditemukan.')
+  const m: Materi = {
+    id: uid('m'),
+    judul: `${source.judul} (salinan)`,
+    topik: source.topik,
+    bagian: source.bagian.map((b) => ({ ...b })),
+  }
+  const k: Kuis = { id: uid('k'), materiId: m.id, judul: `Kuis ${m.judul}`, soal: [] }
+  commit({ ...s, materi: [...s.materi, m], kuis: [...s.kuis, k] })
+  return ok(undefined)
 }
 
 export function saveSoal(kuisId: string, soal: Soal, index: number | null): Result {

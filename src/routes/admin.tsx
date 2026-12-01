@@ -4,7 +4,10 @@ import {
   deleteMateri,
   deleteSoal,
   deleteUser,
+  duplicateMateri,
   poinOf,
+  renameKuis,
+  resetProgress,
   saveMateri,
   saveSoal,
   setUserRole,
@@ -17,6 +20,7 @@ import {
   type User,
 } from '@/lib/learn'
 import { toast } from '@/lib/store'
+import { useMounted } from '@/lib/hydration'
 import { Field, PageHeader, btnCls, btnDangerCls, btnGhostCls, fieldCls } from '@/components/ui'
 
 export const Route = createFileRoute('/admin')({
@@ -29,6 +33,8 @@ function AdminPage() {
   const materi = useLearn((s) => s.materi)
   const kuis = useLearn((s) => s.kuis)
   const users = useLearn((s) => s.users)
+  const mounted = useMounted()
+  if (!mounted) return null
   if (!user || user.role !== 'admin') {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10">
@@ -103,6 +109,12 @@ function MateriAdmin({ materi }: { materi: Materi[] }) {
     toast('Materi dihapus.', 'info')
   }
 
+  const onDuplicate = (m: Materi) => {
+    const res = duplicateMateri(m.id)
+    if (!res.ok) return toast(res.error, 'error')
+    toast('Materi diduplikasi. Tambahkan soal untuk kuis barunya.', 'success')
+  }
+
   return (
     <section className="panel space-y-5 p-5">
       <h2 className="font-semibold">Kelola materi</h2>
@@ -150,6 +162,9 @@ function MateriAdmin({ materi }: { materi: Materi[] }) {
                 <button onClick={() => setEditing(m)} className={btnGhostCls}>
                   Ubah
                 </button>
+                <button onClick={() => onDuplicate(m)} className={btnGhostCls}>
+                  Duplikat
+                </button>
                 <button onClick={() => onDelete(m)} className={btnDangerCls}>
                   Hapus
                 </button>
@@ -176,6 +191,16 @@ function KuisAdmin({ materi, kuis }: { materi: Materi[]; kuis: Kuis[] }) {
   const current = kuis.find((k) => k.id === kuisId)
   const editSoal: Soal | null = current && editIndex !== null ? (current.soal[editIndex] ?? null) : null
   const judulMateri = (materiId: string) => materi.find((m) => m.id === materiId)?.judul ?? '-'
+
+  const onRename = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!current) return
+    const f = new FormData(e.currentTarget)
+    const res = renameKuis(current.id, String(f.get('judul') ?? ''))
+    if (!res.ok) return setError(res.error)
+    setError('')
+    toast('Judul kuis diperbarui.', 'success')
+  }
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -212,6 +237,13 @@ function KuisAdmin({ materi, kuis }: { materi: Materi[]; kuis: Kuis[] }) {
 
       {current && (
         <>
+          <form key={`rename-${current.id}`} onSubmit={onRename} className="flex flex-col gap-2 sm:flex-row">
+            <input name="judul" defaultValue={current.judul} className={fieldCls} aria-label="Judul kuis" />
+            <button type="submit" className={`${btnGhostCls} shrink-0`}>
+              Simpan judul
+            </button>
+          </form>
+
           <form key={`${current.id}-${editIndex}`} onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field label="Pertanyaan">
@@ -287,6 +319,11 @@ function PenggunaAdmin({ meId }: { meId: string }) {
   const users = useLearn((s) => s.users)
   const progressMap = useLearn((s) => s.progress)
   const [error, setError] = useState('')
+  const [q, setQ] = useState('')
+  const rows = users
+    .filter((u) => (u.nama + ' ' + u.username + ' ' + u.email).toLowerCase().includes(q.toLowerCase()))
+    .slice()
+    .sort((a, b) => poinOf(progressMap[b.id] ?? EMPTY_PROGRESS) - poinOf(progressMap[a.id] ?? EMPTY_PROGRESS))
 
   const onRole = (u: User) => {
     const next = u.role === 'admin' ? 'user' : 'admin'
@@ -305,11 +342,25 @@ function PenggunaAdmin({ meId }: { meId: string }) {
     toast('Akun pengguna dihapus.', 'info')
   }
 
+  const onReset = (u: User) => {
+    if (!confirm(`Reset progres belajar dan skor kuis ${u.nama}?`)) return
+    resetProgress(u.id)
+    toast(`Progres ${u.nama} direset.`, 'info')
+  }
+
   return (
     <section className="panel space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Kelola pengguna</h2>
-        <span className="text-xs text-ink-400">{users.length} akun terdaftar</span>
+        <div className="flex items-center gap-2">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Cari nama, username, email"
+            className={`${fieldCls} w-56`}
+          />
+          <span className="text-xs text-ink-400">{users.length} akun</span>
+        </div>
       </div>
       {error && <p className="text-sm text-bear">{error}</p>}
       <div className="scroll-thin overflow-x-auto">
@@ -325,7 +376,7 @@ function PenggunaAdmin({ meId }: { meId: string }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-ink-700/60">
-            {users.map((u) => (
+            {rows.map((u) => (
               <tr key={u.id}>
                 <td className="py-2">{u.nama}{u.id === meId && <span className="ml-2 text-[10px] text-volt">(kamu)</span>}</td>
                 <td className="py-2 text-ink-300">@{u.username}</td>
@@ -340,12 +391,20 @@ function PenggunaAdmin({ meId }: { meId: string }) {
                   <button onClick={() => onRole(u)} className={btnGhostCls}>
                     {u.role === 'admin' ? 'Jadikan pengguna' : 'Jadikan admin'}
                   </button>
+                  <button onClick={() => onReset(u)} className={btnGhostCls}>
+                    Reset progres
+                  </button>
                   <button onClick={() => onDelete(u)} disabled={u.role === 'admin' || u.id === meId} className={`${btnDangerCls} disabled:cursor-not-allowed disabled:opacity-40`}>
                     Hapus
                   </button>
                 </td>
               </tr>
             ))}
+            {!rows.length && (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-ink-400">Tidak ada pengguna yang cocok.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

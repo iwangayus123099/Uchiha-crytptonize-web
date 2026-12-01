@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowRight, BookOpen, CheckCircle2, Trophy } from 'lucide-react'
-import { kuisBest, markBagian, progressOf, useCurrentUser, useLearn } from '@/lib/learn'
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock, RotateCcw, Trophy } from 'lucide-react'
+import { kuisBest, markBagian, progressOf, unmarkBagian, useCurrentUser, useLearn } from '@/lib/learn'
+import { useMounted } from '@/lib/hydration'
 import { toast } from '@/lib/store'
 import { ProgressBar, btnCls, btnGhostCls } from '@/components/ui'
 
@@ -17,6 +18,9 @@ function MateriDetailPage() {
   const kuis = useLearn((s) => s.kuis.find((k) => k.materiId === id))
   const done = useLearn((s) => (user ? progressOf(s, user.id).bagian[id] ?? [] : []))
   const best = useLearn((s) => (user && kuis ? kuisBest(progressOf(s, user.id), kuis.id) : 0))
+  const mounted = useMounted()
+
+  if (!mounted) return null
 
   if (!materi) {
     return (
@@ -31,7 +35,10 @@ function MateriDetailPage() {
 
   const index = semua.findIndex((m) => m.id === id)
   const berikutnya = index >= 0 ? semua[index + 1] : undefined
+  const sebelumnya = index > 0 ? semua[index - 1] : undefined
   const lengkap = done.length >= materi.bagian.length
+  const kata = materi.bagian.reduce((t, b) => t + b.isi.trim().split(/\s+/).filter(Boolean).length, 0)
+  const menit = Math.max(1, Math.round(kata / 200))
 
   const onDone = (i: number) => {
     markBagian(id, i)
@@ -51,7 +58,11 @@ function MateriDetailPage() {
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{materi.judul}</h1>
-          <p className="text-sm text-ink-400">Topik: {materi.topik}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-400">
+            <span>Topik: {materi.topik}</span>
+            <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> ±{menit} menit baca</span>
+            <span className="num">{kata} kata</span>
+          </p>
         </div>
         <span className="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-300">
           {done.length}/{materi.bagian.length} bagian selesai
@@ -62,11 +73,30 @@ function MateriDetailPage() {
         <ProgressBar value={done.length} max={materi.bagian.length} />
       </div>
 
+      <nav className="panel mt-4 p-3" aria-label="Daftar isi">
+        <div className="mb-2 text-xs font-medium text-ink-400">Daftar isi</div>
+        <ol className="grid gap-1 sm:grid-cols-2">
+          {materi.bagian.map((b, i) => {
+            const selesai = done.includes(i)
+            return (
+              <li key={i}>
+                <a href={`#bagian-${i}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-850 hover:text-ink-100">
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${selesai ? 'bg-bull/15 text-bull' : 'bg-ink-800 text-ink-400'}`}>
+                    {selesai ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
+                  </span>
+                  <span className="truncate">{b.judul}</span>
+                </a>
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
+
       <div className="mt-6 space-y-4">
         {materi.bagian.map((b, i) => {
           const selesai = done.includes(i)
           return (
-            <section key={i} className={`panel p-5 ${selesai ? 'border-bull/50' : ''}`}>
+            <section key={i} id={`bagian-${i}`} className={`panel scroll-mt-20 p-5 ${selesai ? 'border-bull/50' : ''}`}>
               <div className="mb-2 flex items-center justify-between gap-3">
                 <h2 className="font-semibold">
                   {i + 1}. {b.judul}
@@ -74,10 +104,24 @@ function MateriDetailPage() {
                 {selesai && <span className="inline-flex items-center gap-1 text-xs font-semibold text-bull"><CheckCircle2 className="h-3.5 w-3.5" /> Selesai</span>}
               </div>
               <p className="text-sm leading-relaxed text-ink-300">{b.isi}</p>
-              {!selesai && user && (
-                <button onClick={() => onDone(i)} className={`${btnCls} mt-4`}>
-                  Tandai selesai (+10 poin)
-                </button>
+              {user && (
+                <div className="mt-4">
+                  {selesai ? (
+                    <button
+                      onClick={() => {
+                        unmarkBagian(id, i)
+                        toast('Tanda selesai dibatalkan.', 'info')
+                      }}
+                      className={`${btnGhostCls} inline-flex items-center gap-1.5`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Tandai belum selesai
+                    </button>
+                  ) : (
+                    <button onClick={() => onDone(i)} className={btnCls}>
+                      Tandai selesai (+10 poin)
+                    </button>
+                  )}
+                </div>
               )}
             </section>
           )
@@ -107,13 +151,19 @@ function MateriDetailPage() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap justify-between gap-3">
-        <Link to="/kuis" className={btnGhostCls}>
-          Daftar kuis
-        </Link>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        {sebelumnya ? (
+          <Link to="/materi/$id" params={{ id: sebelumnya.id }} className={`${btnGhostCls} inline-flex items-center gap-1`}>
+            <ArrowLeft className="h-3.5 w-3.5" /> {sebelumnya.judul}
+          </Link>
+        ) : (
+          <Link to="/materi" className={btnGhostCls}>
+            ← Semua materi
+          </Link>
+        )}
         {berikutnya ? (
           <Link to="/materi/$id" params={{ id: berikutnya.id }} className={`${btnGhostCls} inline-flex items-center gap-1`}>
-            Materi berikutnya: {berikutnya.judul} <ArrowRight className="h-3.5 w-3.5" />
+            {berikutnya.judul} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         ) : (
           <Link to="/kuis" className={`${btnGhostCls} inline-flex items-center gap-1`}>

@@ -2,7 +2,9 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Brain, LineChart, Trophy, Wallet } from 'lucide-react'
 import { kuisBest, poinOf, progressOf, statsOf, useCurrentUser, useLearn } from '@/lib/learn'
 import { useAccount, useQuotes } from '@/lib/store'
-import { fmtAmount, fmtDateTime, fmtUsd } from '@/lib/format'
+import { useWatchlist } from '@/lib/watchlist'
+import { fmtAmount, fmtDateTime, fmtPct, fmtPrice, fmtUsd } from '@/lib/format'
+import { useMounted } from '@/lib/hydration'
 import { PageHeader, ProgressBar, btnGhostCls } from '@/components/ui'
 
 export const Route = createFileRoute('/dashboard')({
@@ -18,13 +20,22 @@ function DashboardPage() {
   const stats = useLearn((s) => (user ? statsOf(s, user.id) : null))
   const balances = useAccount((a) => a.balances)
   const txs = useAccount((a) => a.transactions)
+  const orders = useAccount((a) => a.orders)
   const quotes = useQuotes()
-  if (!user || !progress || !stats) return null
+  const watch = useWatchlist()
+  const mounted = useMounted()
+  if (!mounted || !user || !progress || !stats) return null
 
   const holdings = Object.entries(balances).filter(([sym, amt]) => sym !== 'USDT' && amt > 0)
   const nilai = Object.entries(balances).reduce((sum, [s, amt]) => sum + amt * (s === 'USDT' ? 1 : (quotes[s]?.price ?? 0)), 0)
   const totalBagian = materi.reduce((t, m) => t + m.bagian.length, 0)
   const bagianSelesai = materi.reduce((t, m) => t + (progress.bagian[m.id]?.length ?? 0), 0)
+  const pnl = holdings.reduce((sum, [sym, amt]) => {
+    const price = quotes[sym]?.price ?? 0
+    const change = quotes[sym]?.change24h ?? 0
+    return sum + amt * price - (amt * price) / (1 + change / 100)
+  }, 0)
+  const openOrders = orders.filter((o) => o.status === 'open').length
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">
@@ -44,6 +55,49 @@ function DashboardPage() {
         <QuickLink to="/trade" icon={<LineChart className="h-4 w-4" />} title="Terminal trading" sub="Beli, jual, limit" />
         <QuickLink to="/wallet" icon={<Wallet className="h-4 w-4" />} title="Dompet" sub="Deposit & tarik" />
       </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="panel p-4">
+          <div className="text-xs text-ink-400">PnL hari ini</div>
+          <div className={`num mt-1 text-xl font-semibold ${pnl >= 0 ? 'text-bull' : 'text-bear'}`}>
+            {pnl >= 0 ? '+' : '-'}{fmtUsd(Math.abs(pnl))}
+          </div>
+        </div>
+        <div className="panel p-4">
+          <div className="text-xs text-ink-400">Order terbuka</div>
+          <div className="num mt-1 text-xl font-semibold">{openOrders}</div>
+        </div>
+        <div className="panel p-4">
+          <div className="text-xs text-ink-400">Rata-rata skor kuis</div>
+          <div className="num mt-1 text-xl font-semibold">{stats.rataSkor}%</div>
+        </div>
+      </div>
+
+      <section className="panel mt-4 p-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-semibold">Pasar pilihan</h2>
+          <Link to="/markets" className="text-xs text-volt hover:underline">Kelola favorit</Link>
+        </div>
+        {watch.length ? (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {watch.slice(0, 4).map((sym) => {
+              const q = quotes[sym]
+              if (!q) return null
+              return (
+                <Link key={sym} to="/trade" search={{ pair: sym }} className="rounded-lg border border-ink-700/70 p-3 transition hover:border-volt/50">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">{sym}<span className="text-xs font-normal text-ink-400">/USDT</span></span>
+                    <span className={`num text-xs ${q.change24h >= 0 ? 'text-bull' : 'text-bear'}`}>{fmtPct(q.change24h)}</span>
+                  </div>
+                  <div className="num mt-1 text-sm text-ink-200">{fmtPrice(q.price)}</div>
+                </Link>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-sm text-ink-400">Belum ada favorit. Tandai aset di halaman Pasar untuk memantaunya di sini.</p>
+        )}
+      </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="panel p-5">

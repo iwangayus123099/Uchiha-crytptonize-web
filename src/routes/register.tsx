@@ -12,6 +12,8 @@ export const Route = createFileRoute('/register')({
 function RegisterPage() {
   const router = useRouter()
   const [error, setError] = useState('')
+  const [password, setPassword] = useState('')
+  const strength = password.length === 0 ? 0 : password.length >= 8 && /[0-9]/.test(password) && /[A-Za-z]/.test(password) ? 3 : password.length >= 6 ? 2 : 1
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -52,8 +54,27 @@ function RegisterPage() {
             <input name="username" required autoComplete="username" className={fieldCls} />
           </Field>
           <Field label="Kata sandi (minimal 6 karakter)">
-            <input name="password" type="password" minLength={6} required autoComplete="new-password" className={fieldCls} />
+            <input
+              name="password"
+              type="password"
+              minLength={6}
+              required
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={fieldCls}
+            />
           </Field>
+          <div>
+            <div className="flex gap-1" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <span key={n} className={`h-1 flex-1 rounded-full ${strength >= n ? (strength === 3 ? 'bg-bull' : strength === 2 ? 'bg-volt' : 'bg-bear') : 'bg-ink-700'}`} />
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-ink-400">
+              {strength === 0 ? 'Gunakan minimal 6 karakter.' : strength === 1 ? 'Lemah — tambahkan lebih banyak karakter.' : strength === 2 ? 'Cukup kuat — campur huruf dan angka untuk lebih aman.' : 'Kuat.'}
+            </p>
+          </div>
           <Field label="Konfirmasi kata sandi">
             <input name="konfirmasi" type="password" minLength={6} required autoComplete="new-password" className={fieldCls} />
           </Field>

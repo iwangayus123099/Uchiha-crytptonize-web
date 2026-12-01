@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, Brain, CheckCircle2, Trophy } from 'lucide-react'
 import { kuisBest, progressOf, statsOf, useCurrentUser, useLearn } from '@/lib/learn'
+import { useMounted } from '@/lib/hydration'
 import { PageHeader, ProgressBar } from '@/components/ui'
 
 export const Route = createFileRoute('/materi/')({
@@ -15,6 +16,9 @@ function MateriListPage() {
   const progress = useLearn((s) => (user ? progressOf(s, user.id) : null))
   const stats = useLearn((s) => (user ? statsOf(s, user.id) : null))
   const topik = [...new Set(materi.map((m) => m.topik))]
+  const mounted = useMounted()
+
+  if (!mounted) return null
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">

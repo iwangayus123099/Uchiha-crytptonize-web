@@ -216,6 +216,43 @@ export function simulateDeposit(symbol: string, amount: number) {
   }))
 }
 
+/** Menukar satu aset ke aset lain pada harga pasar, dengan biaya 0,1%. */
+export function convertAssets(from: string, to: string, amount: number): { ok: true; received: number } | { ok: false; error: string } {
+  if (from === to) return { ok: false, error: 'Pilih aset yang berbeda.' }
+  if (!(amount > 0)) return { ok: false, error: 'Jumlah harus lebih dari 0.' }
+  const { balances } = accountStore.state
+  if ((balances[from] ?? 0) < amount) return { ok: false, error: `Saldo ${from} tidak mencukupi.` }
+  const fromPrice = from === 'USDT' ? 1 : marketStore.state[from]?.price
+  const toPrice = to === 'USDT' ? 1 : marketStore.state[to]?.price
+  if (!fromPrice || !toPrice) return { ok: false, error: 'Harga aset tidak tersedia.' }
+
+  const gross = amount * fromPrice
+  const fee = gross * 0.001
+  const received = (gross - fee) / toPrice
+
+  accountStore.setState((prev) => ({
+    ...prev,
+    balances: {
+      ...prev.balances,
+      [from]: (prev.balances[from] ?? 0) - amount,
+      [to]: (prev.balances[to] ?? 0) + received,
+    },
+    transactions: [
+      {
+        id: `tx-c${Math.floor(Math.random() * 90000) + 10000}`,
+        kind: 'convert',
+        symbol: to,
+        amount: received,
+        valueUsdt: gross - fee,
+        status: 'Selesai',
+        createdAt: Date.now(),
+      },
+      ...prev.transactions,
+    ],
+  }))
+  return { ok: true, received }
+}
+
 function credit(b: Record<string, number>, o: Order) {
   if (o.side === 'buy') b[o.symbol] = (b[o.symbol] ?? 0) + o.amount
   else b.USDT = (b.USDT ?? 0) + o.amount * o.price

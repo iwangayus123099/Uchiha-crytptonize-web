@@ -55,7 +55,7 @@ export type Order = {
 
 export type Transaction = {
   id: string
-  kind: 'deposit' | 'withdraw' | 'buy' | 'sell'
+  kind: 'deposit' | 'withdraw' | 'buy' | 'sell' | 'convert'
   symbol: string
   amount: number
   valueUsdt: number

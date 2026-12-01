@@ -70,7 +70,11 @@ function LoginPage() {
             Masuk
           </button>
         </form>
-        <p className="mt-5 text-center text-sm text-ink-400">
+        <p className="mt-4 rounded-md border border-ink-700/70 bg-ink-850 px-3 py-2 text-xs text-ink-400">
+          Akun demo admin: <span className="num text-ink-200">admin</span> /{" "}
+          <span className="num text-ink-200">admin123</span>
+        </p>
+        <p className="mt-4 text-center text-sm text-ink-400">
           Belum punya akun?{" "}
           <Link to="/register" className="text-volt hover:underline">
             Daftar

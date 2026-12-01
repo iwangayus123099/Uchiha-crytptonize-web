@@ -17,6 +17,7 @@ export function SiteHeader() {
   const router = useRouter()
   const [notifOpen, setNotifOpen] = useState(false)
   const total = Object.entries(balances).reduce((sum, [s, amt]) => sum + amt * (s === 'USDT' ? 1 : (quotes[s]?.price ?? 0)), 0)
+  const hidden = Boolean(user?.preferensi?.sembunyikanSaldo)
 
   const nav: { to: NavTo; label: string }[] = [
     ...(user ? [{ to: '/dashboard' as const, label: 'Dashboard' }] : []),
@@ -63,7 +64,7 @@ export function SiteHeader() {
             className="hidden items-center gap-2 rounded-md border border-ink-700 px-3 py-1.5 text-sm sm:flex hover:border-ink-600"
           >
             <Wallet className="h-4 w-4 text-volt" />
-            <span className="num">{fmtUsd(total)}</span>
+            <span className="num">{hidden ? '••••••' : fmtUsd(total)}</span>
           </Link>
 
           <div className="relative">
