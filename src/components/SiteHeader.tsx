@@ -59,6 +59,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          {user && (
           <Link
             to="/wallet"
             className="hidden items-center gap-2 rounded-md border border-ink-700 px-3 py-1.5 text-sm sm:flex hover:border-ink-600"
@@ -66,7 +67,9 @@ export function SiteHeader() {
             <Wallet className="h-4 w-4 text-volt" />
             <span className="num">{hidden ? '••••••' : fmtUsd(total)}</span>
           </Link>
+          )}
 
+          {user && (
           <div className="relative">
             <button
               onClick={() => setNotifOpen((o) => !o)}
@@ -153,6 +156,7 @@ export function SiteHeader() {
               </>
             )}
           </div>
+          )}
 
           {user ? (
             <>
